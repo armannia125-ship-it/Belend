@@ -30,11 +30,19 @@
   #load p{color:var(--mut);font-size:13px}
   a{color:var(--acc);text-decoration:none}
   #err{color:#e07a7a;font-size:12px;display:none}
+  #fallback{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;
+            gap:14px;background:var(--bg);z-index:8;padding:24px;text-align:center}
+  #fallback img{max-width:min(92vw,640px);max-height:64vh;border-radius:12px;border:1px solid #2c3036}
+  #fallback p{color:var(--mut);font-size:13px;max-width:520px;line-height:1.8}
+  #portraitView{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;
+                gap:14px;background:var(--bg);z-index:10;padding:24px;text-align:center}
+  #portraitView img{max-width:min(92vw,440px);max-height:66vh;border-radius:12px;border:1px solid #2c3036}
+  #portraitView p{color:var(--mut);font-size:12.5px;max-width:520px;line-height:1.8}
 </style>
 <script type="importmap">
 { "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  "three": "./assets/three/three.module.js",
+  "three/addons/": "./assets/three/addons/"
 } }
 </script>
 </head>
@@ -52,12 +60,32 @@
   <div class="row">
     <button id="rot" class="on">چرخش خودکار</button>
     <button id="wire">وایرفریم</button>
+    <button id="backP">پرتره</button>
   </div>
   <div id="hint">درگ = چرخش · اسکرول = زوم · راست‌درگ = جابه‌جایی</div>
   <div id="err"></div>
   <div id="hint"><a href="https://github.com/armannia125-ship-it/Belend" target="_blank" rel="noopener">مخزن گیت‌هاب</a></div>
 </div>
+<div id="portraitView">
+  <img src="deliverables/human_portrait.png" alt="پرترهٔ شبیه‌سازی‌شده از عکس مرجع">
+  <p>پرترهٔ روبه‌رو با بافتِ عکس مرجع (پروجکشن تک‌نما). هندسهٔ سه‌بعدی تقریبی است؛ برای چرخش مدل، نمایش سه‌بعدی را باز کنید.</p>
+  <button id="enter3d">نمایش مدل سه‌بعدی ↻</button>
+</div>
 <div id="load"><div class="spin"></div><p>در حال بارگذاری مدل…</p></div>
+<div id="fallback">
+  <img src="deliverables/human_quad.png" alt="نمای چهارجهتهٔ مدل">
+  <p>نمایشگر سه‌بعدی در این مرورگر اجرا نشد؛ نمای چهارجهتهٔ مدل به‌صورت تصویر نمایش داده می‌شود.</p>
+  <p><a href="deliverables/human.glb">دانلود مدل GLB</a> · <a href="https://github.com/armannia125-ship-it/Belend" target="_blank" rel="noopener">مخزن</a></p>
+</div>
+<script>
+  // If the module/WebGL never boots (blocked, old browser, missing file), show a static fallback.
+  setTimeout(function(){
+    if(!window.__viewerReady){
+      document.getElementById('load').style.display='none';
+      document.getElementById('fallback').style.display='flex';
+    }
+  }, 15000);
+</script>
 
 <script type="module">
 import * as THREE from 'three';
@@ -65,7 +93,11 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const app = document.getElementById('app');
-const renderer = new THREE.WebGLRenderer({ antialias:true });
+function showFallback(){ document.getElementById('load').style.display='none'; document.getElementById('fallback').style.display='flex'; }
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ antialias:true }); }
+catch(e){ showFallback(); throw e; }
+window.__viewerReady = true;
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.setSize(innerWidth,innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -119,8 +151,9 @@ function load(url, btn){
     document.querySelectorAll('#m-human,#m-rig').forEach(b=>b.classList.remove('on'));
     btn.classList.add('on');
   }, undefined, e=>{
-    loadEl.style.display='none'; errEl.style.display='block';
+    errEl.style.display='block';
     errEl.textContent = 'خطا در بارگذاری مدل: ' + (e?.message||e);
+    showFallback();
   });
 }
 
@@ -131,6 +164,9 @@ const bRot=document.getElementById('rot');
 bRot.onclick=()=>{ controls.autoRotate=!controls.autoRotate; bRot.classList.toggle('on',controls.autoRotate); };
 const bW=document.getElementById('wire');
 bW.onclick=()=>{ setWire(!wire); bW.classList.toggle('on',wire); };
+const pv=document.getElementById('portraitView');
+document.getElementById('enter3d').onclick=()=>{ pv.style.display='none'; };
+document.getElementById('backP').onclick=()=>{ pv.style.display='flex'; };
 
 addEventListener('resize',()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
 renderer.setAnimationLoop(()=>{ controls.update(); renderer.render(scene,camera); });
