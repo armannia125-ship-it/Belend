@@ -1,0 +1,25 @@
+{
+  "name": "belend",
+  "version": "1.0.0",
+  "description": "Belend Digital Twin pipeline: Forma geometric QA + headless Blender/MPFB human reconstruction",
+  "main": "index.js",
+  "scripts": {
+    "setup": "bash scripts/setup_env.sh",
+    "forma": "forma",
+    "smoke": "scripts/run_blender.sh scripts/mpfb_enable_test.py"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/armannia125-ship-it/Belend.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/armannia125-ship-it/Belend/issues"
+  },
+  "homepage": "https://github.com/armannia125-ship-it/Belend#readme",
+  "dependencies": {
+    "forma-3d": "^0.4.5"
+  }
+}

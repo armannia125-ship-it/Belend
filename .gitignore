@@ -1,0 +1,13 @@
+# Vendored third-party tools (recreated by scripts/setup_env.sh)
+vendor/
+# Python environment
+.venv/
+__pycache__/
+*.pyc
+# Node
+node_modules/
+# Scratch / intermediate work (final deliverables live in deliverables/)
+work/
+# Blender backup files
+*.blend1
+*.blend2
