@@ -30,18 +30,18 @@ def log(*a): print(*a, flush=True)
 MACRO = {"gender":1.0, "age":0.5, "caucasian":1.0, "asian":0.0, "african":0.0,
          "muscle":0.5, "weight":0.45, "height":0.5, "proportions":0.5}
 FACE_TARGETS = {
-    "head/head-oval.target.gz": 0.55, "head/head-scale-horiz-decr.target.gz": 0.28,
+    "head/head-oval.target.gz": 0.55, "head/head-scale-horiz-decr.target.gz": 0.45,
     "head/head-scale-vert-incr.target.gz": 0.16, "chin/chin-width-decr.target.gz": 0.38,
     "chin/chin-height-incr.target.gz": 0.10, "chin/chin-cleft-decr.target.gz": 0.6,
-    "chin/chin-triangle.target.gz": 0.18, "cheek/l-cheek-volume-decr.target.gz": 0.25,
-    "cheek/r-cheek-volume-decr.target.gz": 0.25, "cheek/l-cheek-bones-incr.target.gz": 0.10,
+    "chin/chin-triangle.target.gz": 0.18, "cheek/l-cheek-volume-decr.target.gz": 0.35,
+    "cheek/r-cheek-volume-decr.target.gz": 0.35, "cheek/l-cheek-bones-incr.target.gz": 0.10,
     "cheek/r-cheek-bones-incr.target.gz": 0.10, "forehead/forehead-scale-vert-incr.target.gz": 0.10,
-    "eyebrows/eyebrows-trans-down.target.gz": 0.42, "eyebrows/eyebrows-angle-up.target.gz": 0.10,
+    "eyebrows/eyebrows-trans-down.target.gz": 0.55, "eyebrows/eyebrows-angle-up.target.gz": 0.05,
     "nose/nose-scale-vert-incr.target.gz": 0.30, "nose/nose-hump-decr.target.gz": 0.55,
     "nose/nose-point-width-incr.target.gz": 0.26, "nose/nose-volume-incr.target.gz": 0.14,
     "nose/nose-scale-horiz-incr.target.gz": 0.08, "mouth/mouth-lowerlip-volume-incr.target.gz": 0.30,
     "mouth/mouth-cupidsbow-incr.target.gz": 0.20, "mouth/mouth-upperlip-height-decr.target.gz": 0.10,
-    "eyes/l-eye-scale-incr.target.gz": 0.10, "eyes/r-eye-scale-incr.target.gz": 0.10,
+    "eyes/l-eye-scale-incr.target.gz": 0.22, "eyes/r-eye-scale-incr.target.gz": 0.22,
     "ears/l-ear-wing-decr.target.gz": 0.20, "ears/r-ear-wing-decr.target.gz": 0.20,
     "ears/l-ear-shape-round.target.gz": 0.30, "ears/r-ear-shape-round.target.gz": 0.30,
     "asym/asym-brown-1-l.target.gz": 0.05, "asym/asym-jaw-1-r.target.gz": 0.03,
@@ -165,10 +165,10 @@ def apply_skin(h):
                         try: inp[name].default_value=val
                         except Exception: pass
                 # light-olive skin tone; enable overrides so they take effect
-                setc("SkinOverride", 1.0); setc("SkinColor", (0.72,0.55,0.44,1.0))
+                setc("SkinOverride", 1.0); setc("SkinColor", (0.80,0.63,0.52,1.0))
                 setc("DiffuseTextureStrength", 0.35)
-                setc("LipsOverride", 1.0); setc("LipsColor", (0.62,0.36,0.32,1.0))
-                setc("EyelidOverride", 1.0); setc("EyelidColor", (0.70,0.53,0.42,1.0))
+                setc("LipsOverride", 1.0); setc("LipsColor", (0.66,0.40,0.36,1.0))
+                setc("EyelidOverride", 1.0); setc("EyelidColor", (0.78,0.61,0.50,1.0))
         log("skin applied + tone override")
     except Exception as e:
         log("skin failed (%s); custom"%e)
@@ -190,14 +190,15 @@ def paint_region(h, mat, predicate):
 
 def add_eyebrows(h, lm):
     em=lm["eye_mid"]; ez=em.z; ey=em.y
-    brow=mat_simple("BrowHair",(0.025,0.02,0.016),0.65)
+    brow=mat_simple("BrowHair",(0.020,0.016,0.013),0.65)
     def pred(c):
         ax=abs(c.x)
-        if not (0.008 <= ax <= 0.066): return False
+        if not (0.006 <= ax <= 0.070): return False
         if c.y > ey+0.010: return False
-        # gentle arch: brow peak mid-width, tapering at inner/outer ends
-        arch=0.006*math.sin(min(max((ax-0.008)/0.058,0.0),1.0)*math.pi)
-        z0=ez+0.014+arch; z1=z0+0.021
+        # thick, near-straight, low-set brow; dense inner head, slight taper outward
+        arch=0.003*math.sin(min(max((ax-0.006)/0.064,0.0),1.0)*math.pi)
+        thick=0.021 if ax<0.040 else 0.016
+        z0=ez+0.010+arch; z1=z0+thick
         return z0 <= c.z <= z1
     n=paint_region(h,brow,pred); log("brow faces:",n)
 
@@ -210,16 +211,46 @@ def add_beard(h, lm):
     ramp=nt.nodes.new("ShaderNodeValToRGB")
     ramp.color_ramp.elements[0].color=(0.03,0.024,0.02,1); ramp.color_ramp.elements[1].color=(0.10,0.08,0.06,1)
     nt.links.new(noise.outputs["Fac"],ramp.inputs["Fac"]); nt.links.new(ramp.outputs["Color"],b.inputs["Base Color"])
-    z_hi=mouth.z+0.026; z_lo=jaw.z-0.006; front=em.y+0.024
+    z_lo=jaw.z-0.006; front=em.y+0.024
+    # lighter cheek/sideburn fade (painted first, dense overrides overlap)
+    fade=mat_simple("BeardFade",(0.14,0.11,0.09),0.85)
+    def fade_pred(c):
+        ax=abs(c.x); dz=c.z-mouth.z
+        if not (-0.004 < dz <= 0.034): return False
+        if not (0.028 <= ax < 0.080): return False
+        if c.y > front+0.008: return False
+        return True
+    nf=paint_region(h,fade,fade_pred)
     def pred(c):
         ax=abs(c.x); dz=c.z-mouth.z
-        if not (z_lo <= c.z <= z_hi): return False
         if c.y > front: return False
         if ax > 0.082: return False
         if abs(dz) < 0.008 and ax < 0.023: return False   # lip aperture only
         if dz > 0.020 and ax < 0.020: return False        # nose / septum
-        return True
-    n=paint_region(h,beard,pred); log("beard faces:",n)
+        dense_low = (z_lo <= c.z <= mouth.z-0.004)        # jaw + chin
+        mustache  = (0.008 <= dz <= 0.022 and ax < 0.036)
+        soul      = (-0.024 <= dz <= -0.008 and ax < 0.016)
+        return dense_low or mustache or soul
+    n=paint_region(h,beard,pred); log("beard faces:",n,"fade:",nf)
+
+def add_clothes(h, lm):
+    """Paint a navy suit + white shirt/collar onto the body (portrait context).
+    Material regions on the same mesh (not separate garment geometry) — labeled approximation."""
+    jaw=lm["jaw"]; neck=jaw.z-0.05
+    navy=mat_simple("SuitNavy",(0.045,0.085,0.17),0.75)
+    white=mat_simple("ShirtWhite",(0.88,0.88,0.90),0.6)
+    def suit(c): return c.z<neck and abs(c.x)<0.30
+    ns=paint_region(h,navy,suit)
+    def shirt(c):
+        if not (neck-0.24 < c.z < neck): return False
+        if c.y > 0.0: return False
+        t=(c.z-(neck-0.24))/0.24
+        return abs(c.x) < 0.060*t          # V opening narrowing downward
+    nw=paint_region(h,white,shirt)
+    def collar(c):
+        return (neck-0.05 < c.z < neck+0.005) and abs(c.x)<0.075 and c.y<0.0
+    nc=paint_region(h,white,collar)
+    log("suit faces:",ns,"shirt:",nw,"collar:",nc)
 
 def add_hair(h, lm):
     # Closed ellipsoid hair cap sized to the cranium (guaranteed outward normals,
@@ -231,20 +262,28 @@ def add_hair(h, lm):
     cz=ez+0.030                      # equator at temple level so volume hugs the skull
     rx=(lm["hx1"]-lm["hx0"])/2.0+0.008
     ry=(lm["hy1"]-lm["hy0"])/2.0+0.014
-    rz=(lm["top"]-cz)+0.022          # top of cap sits just above the crown
+    rz=(lm["top"]-cz)+0.030          # top of cap sits above the crown
     bm=bmesh.new()
-    bmesh.ops.create_uvsphere(bm,u_segments=40,v_segments=24,radius=1.0)
+    bmesh.ops.create_uvsphere(bm,u_segments=48,v_segments=28,radius=1.0)
     for v in bm.verts:
         x,y,z=v.co.x*rx, v.co.y*ry, v.co.z*rz
         v.co=Vector((cx+x, cy+y, cz+z))
+    # sculpt toward a center-part curtain: flatter crown, center groove, temple volume
+    for v in bm.verts:
+        p=v.co; ax=abs(p.x-cx)
+        if p.z>cz: p.z=cz+(p.z-cz)*0.90                 # less domed
+        if p.y<ey+0.02 and ax<0.016 and p.z>cz:          # center part dip
+            p.z-=0.014*(1-ax/0.016)
+        if cz-0.03<p.z<cz+0.03:                          # volume at temples
+            p.x=cx+(p.x-cx)*1.06
     # hairline height as a function of position (world)
     def hairline(p):
         front = p.y < ey+0.015                 # toward the face
         ax=abs(p.x-cx)
         if front:
-            if ax < 0.020: return ez+0.055     # center part: expose forehead
-            if ax < 0.055: return ez+0.042     # curtain bangs hang lower at sides
-            return ez+0.030
+            if ax < 0.020: return ez+0.050     # center part: expose forehead
+            if ax < 0.060: return ez+0.028     # curtains dip over forehead corners
+            return ez+0.018
         return ez-0.030                        # sides & nape fall past the ear
     drop=[v for v in bm.verts if v.co.z < hairline(v.co)]
     bmesh.ops.delete(bm,geom=drop,context='VERTS')
@@ -354,11 +393,64 @@ def export_rigged(h):
     bpy.ops.export_scene.gltf(filepath=os.path.join(OUT,"rigged_human.glb"),export_format='GLB',export_skins=True,export_morph=True,export_yup=True)
     log("exported rigged_human.glb (rigify=%s)"%ok)
 
+def render_photo_portrait(h, lm):
+    """Front portrait with the reference photo projected onto the surface (V-warped so photo
+    landmarks align with our geometry). Front likeness ~ photo; geometry stays generic.
+    Run AFTER exports so the GLB/blend keep the clean procedural materials."""
+    ref=os.path.join(ROOT,"references","reference_front.jpg")
+    if not os.path.exists(ref): log("no reference; skip photo portrait"); return
+    em=lm["eye_mid"]; top=lm["top"]; jawz=lm["jaw"].z
+    hc=Vector((0,em.y,(top+jawz)/2+0.01))
+    cam=bpy.context.scene.camera
+    loc=Vector((0,em.y-0.62,hc.z+0.00)); tgt=Vector((0,em.y,hc.z-0.03))
+    cam.location=loc; cam.rotation_euler=(tgt-loc).normalized().to_track_quat('-Z','Y').to_euler()
+    cam.data.lens=60; sc=bpy.context.scene; sc.render.resolution_x,sc.render.resolution_y=420,520
+    bpy.context.view_layer.update()
+    img=bpy.data.images.load(ref)
+    me=h.data
+    uv=me.uv_layers.new(name="PhotoUV"); me.uv_layers.active=uv; uv.active_render=True
+    ci=cam.matrix_world.inverted(); sw=36.0; sh=36.0*520/420; f=cam.data.lens
+    def camv(z):
+        c=ci @ Vector((0,em.y,z)); d=-c.z
+        return 0.5+0.5*(c.y/d)*(2*f/sh)
+    ez=em.z; mz=lm["mouth"].z; cz=lm["jaw"].z
+    knots=sorted([(camv(cz),1-840/1280),(camv(mz),1-690/1280),(camv(ez),1-455/1280),
+                  (camv(ez+0.05),1-250/1280),(camv(top),1-70/1280)])
+    def warp(v):
+        if v<=knots[0][0]:
+            (a,pa),(b,pb)=knots[0],knots[1]; s=(pb-pa)/(b-a); return pa+s*(v-a)
+        if v>=knots[-1][0]:
+            (a,pa),(b,pb)=knots[-2],knots[-1]; s=(pb-pa)/(b-a); return pa+s*(v-a)
+        for i in range(len(knots)-1):
+            a,pa=knots[i]; b,pb=knots[i+1]
+            if a<=v<=b:
+                t=(v-a)/(b-a); return pa+t*(pb-pa)
+        return v
+    for loop in me.loops:
+        c=ci @ (h.matrix_world @ me.vertices[loop.vertex_index].co)
+        d=-c.z
+        u=0.5+0.5*(c.x/d)*(2*f/sw); v=0.5+0.5*(c.y/d)*(2*f/sh)
+        uv.data[loop.index].uv=(u,warp(v))
+    m=bpy.data.materials.new("PhotoFace"); m.use_nodes=True
+    nt=m.node_tree; b=nt.nodes.get("Principled BSDF")
+    tex=nt.nodes.new("ShaderNodeTexImage"); tex.image=img; tex.extension='EXTEND'
+    uvm=nt.nodes.new("ShaderNodeUVMap"); uvm.uv_map="PhotoUV"
+    nt.links.new(uvm.outputs["UV"], tex.inputs["Vector"])
+    nt.links.new(tex.outputs["Color"], b.inputs["Base Color"])
+    b.inputs["Roughness"].default_value=0.6
+    me.materials.append(m); slot=len(me.materials)-1
+    for p in me.polygons: p.material_index=slot
+    for o in bpy.data.objects:
+        if o.name.startswith("Human.high-poly"): o.hide_render=True
+    sc.render.filepath=os.path.join(OUT,"human_portrait.png"); sc.render.image_settings.file_format='PNG'
+    bpy.ops.render.render(write_still=True); log("rendered human_portrait.png (photo projection)")
+
 def main():
     h=build_base(); shape_face(h); bake_shape_keys(h); add_expression_shapes(h)
     lm=landmarks(h); add_eyes(h); apply_skin(h)
-    add_eyebrows(h,lm); add_beard(h,lm); add_hair(h,lm); add_rig(h)
+    add_eyebrows(h,lm); add_beard(h,lm); add_clothes(h,lm); add_hair(h,lm); add_rig(h)
     render_all(h,lm); export_all(h); export_rigged(h)
+    render_photo_portrait(h,lm)
     with open(os.path.join(WORK,"build_config.json"),"w") as f:
         json.dump({"macro":MACRO,"face_targets":FACE_TARGETS,"expressions":EXPRESSIONS},f,indent=2)
     log("BUILD ITERATION COMPLETE"); bh.finish(0)
