@@ -20,6 +20,7 @@
   },
   "homepage": "https://github.com/armannia125-ship-it/Belend#readme",
   "dependencies": {
-    "forma-3d": "^0.4.5"
+    "forma-3d": "^0.4.5",
+    "three": "^0.160.0"
   }
 }
