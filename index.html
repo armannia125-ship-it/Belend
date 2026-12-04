@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Belend — Digital Twin Viewer</title>
+<style>
+  :root{--bg:#15171b;--panel:#1e2126;--fg:#e8e6e3;--mut:#9aa0a6;--acc:#d4a24e;}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{background:var(--bg);color:var(--fg);font-family:system-ui,"Segoe UI",Tahoma,sans-serif;overflow:hidden}
+  #app{position:fixed;inset:0}
+  canvas{display:block}
+  header{position:fixed;top:0;right:0;left:0;padding:14px 20px;display:flex;align-items:center;gap:14px;
+         background:linear-gradient(180deg,rgba(21,23,27,.92),rgba(21,23,27,0));pointer-events:none;z-index:5}
+  header h1{font-size:17px;font-weight:600;letter-spacing:.2px}
+  header span{color:var(--mut);font-size:12px}
+  #panel{position:fixed;bottom:16px;right:16px;z-index:6;background:rgba(30,33,38,.86);backdrop-filter:blur(8px);
+         border:1px solid #2c3036;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;max-width:270px}
+  #panel .row{display:flex;gap:8px;flex-wrap:wrap}
+  button{cursor:pointer;border:1px solid #3a3f46;background:#262a30;color:var(--fg);border-radius:8px;
+         padding:7px 12px;font-size:13px;font-family:inherit;transition:.15s}
+  button:hover{border-color:var(--acc);color:var(--acc)}
+  button.on{background:var(--acc);border-color:var(--acc);color:#1b1b1b;font-weight:600}
+  #hint{color:var(--mut);font-size:11.5px;line-height:1.7}
+  #load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;
+        background:var(--bg);z-index:9;transition:opacity .4s}
+  #load .spin{width:38px;height:38px;border:3px solid #2c3036;border-top-color:var(--acc);border-radius:50%;animation:sp 1s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  #load p{color:var(--mut);font-size:13px}
+  a{color:var(--acc);text-decoration:none}
+  #err{color:#e07a7a;font-size:12px;display:none}
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="app"></div>
+<header>
+  <h1>Belend — دوقلوی دیجیتال</h1>
+  <span>بازسازی تقریبی از یک عکس روبه‌رو · Blender + MPFB</span>
+</header>
+<div id="panel">
+  <div class="row">
+    <button id="m-human" class="on">مدل پایه</button>
+    <button id="m-rig">ریگ‌شده (Rigify)</button>
+  </div>
+  <div class="row">
+    <button id="rot" class="on">چرخش خودکار</button>
+    <button id="wire">وایرفریم</button>
+  </div>
+  <div id="hint">درگ = چرخش · اسکرول = زوم · راست‌درگ = جابه‌جایی</div>
+  <div id="err"></div>
+  <div id="hint"><a href="https://github.com/armannia125-ship-it/Belend" target="_blank" rel="noopener">مخزن گیت‌هاب</a></div>
+</div>
+<div id="load"><div class="spin"></div><p>در حال بارگذاری مدل…</p></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const app = document.getElementById('app');
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+app.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x15171b);
+const camera = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 0.01, 100);
+camera.position.set(0.9, 1.35, 2.2);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.target.set(0, 1.0, 0);
+controls.autoRotate = true;
+controls.autoRotateSpeed = 1.2;
+
+scene.add(new THREE.HemisphereLight(0xdfe6ee, 0x2a2622, 0.9));
+const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(-2,3,2.5); scene.add(key);
+const fill = new THREE.DirectionalLight(0xbfd0e0, 0.8); fill.position.set(2.5,1.5,1.5); scene.add(fill);
+const rim = new THREE.DirectionalLight(0xffffff, 1.4); rim.position.set(0.5,2.5,-2.5); scene.add(rim);
+
+const grid = new THREE.GridHelper(6, 24, 0x3a3f46, 0x24272c);
+grid.position.y = 0; scene.add(grid);
+
+let current = null, wire = false;
+const loader = new GLTFLoader();
+const loadEl = document.getElementById('load');
+const errEl = document.getElementById('err');
+
+function frame(obj){
+  const box = new THREE.Box3().setFromObject(obj);
+  const c = box.getCenter(new THREE.Vector3());
+  const s = box.getSize(new THREE.Vector3());
+  controls.target.copy(c);
+  const d = Math.max(s.x, s.y, s.z);
+  camera.position.set(c.x + d*0.7, c.y + d*0.35, c.z + d*1.3);
+  controls.update();
+}
+function setWire(on){
+  wire = on;
+  if(current) current.traverse(o=>{ if(o.isMesh && o.material) o.material.wireframe = on; });
+}
+function load(url, btn){
+  loadEl.style.opacity = 1; loadEl.style.display='flex'; errEl.style.display='none';
+  loader.load(url, g=>{
+    if(current){ scene.remove(current); current.traverse(o=>{ if(o.isMesh){ o.geometry?.dispose(); } }); }
+    current = g.scene; scene.add(current); setWire(wire); frame(current);
+    loadEl.style.opacity = 0; setTimeout(()=>loadEl.style.display='none',400);
+    document.querySelectorAll('#m-human,#m-rig').forEach(b=>b.classList.remove('on'));
+    btn.classList.add('on');
+  }, undefined, e=>{
+    loadEl.style.display='none'; errEl.style.display='block';
+    errEl.textContent = 'خطا در بارگذاری مدل: ' + (e?.message||e);
+  });
+}
+
+const bH=document.getElementById('m-human'), bR=document.getElementById('m-rig');
+bH.onclick=()=>load('deliverables/human.glb', bH);
+bR.onclick=()=>load('deliverables/rigged_human.glb', bR);
+const bRot=document.getElementById('rot');
+bRot.onclick=()=>{ controls.autoRotate=!controls.autoRotate; bRot.classList.toggle('on',controls.autoRotate); };
+const bW=document.getElementById('wire');
+bW.onclick=()=>{ setWire(!wire); bW.classList.toggle('on',wire); };
+
+addEventListener('resize',()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
+renderer.setAnimationLoop(()=>{ controls.update(); renderer.render(scene,camera); });
+load('deliverables/human.glb', bH);
+</script>
+</body>
+</html>
