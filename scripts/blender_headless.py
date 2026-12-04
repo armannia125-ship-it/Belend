@@ -45,6 +45,7 @@ def enable_mpfb(bpy):
         "MaterialService": svc("materialservice", "MaterialService"),
         "AssetService": svc("assetservice", "AssetService"),
         "LocationService": svc("locationservice", "LocationService"),
+        "SystemService": svc("systemservice", "SystemService"),
         "ObjectProperties": getattr(importlib.import_module(f"{MPFB_MODULE}.entities.objectproperties"), "HumanObjectProperties"),
     }
 

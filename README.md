@@ -35,6 +35,10 @@ scripts/run_blender.sh scripts/<script>.py
 `human.glb` · `human.blend` · `human_preview.png` · `human_front.png` ·
 `human_side.png` · `human_back.png` · `human_quad.png` · `rigged_human.glb`
 
+- `human.glb` / `human.blend`: ریگ پیش‌فرض MPFB (۱۶۳ استخوان) + ۷ morph حالت چهره.
+- `rigged_human.glb`: کنترل‌ریگ Rigify (IK/FK + صورت) برای انیمیشن‌سازی.
+- `human_quad.png`: بازبینی چهارجهتهٔ سر (روبه‌رو/پهلو/پشت/سه‌رخ).
+
 ## صداقت در مورد دقت
 خروجی یک **شباهت تقریبیِ best-effort** از روی عکس است، نه اسکن فتوگرامتری.
 بخش‌های پنهان بدن بدون عکس تمام‌قد، «عمومیِ plausible» و صریحاً برچسب‌گذاری‌شده
